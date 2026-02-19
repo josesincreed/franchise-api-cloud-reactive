@@ -1,0 +1,11 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: franchise-api
+
+aws:
+  region: us-east-1
+  dynamodb:
+    table-name: FranchiseTableV2

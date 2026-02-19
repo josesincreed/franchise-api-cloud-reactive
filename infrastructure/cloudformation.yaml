@@ -1,0 +1,211 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Franchise API Full Infrastructure (DynamoDB + ECR + ECS + ALB)
+
+Resources:
+
+  # =========================
+  # DynamoDB
+  # =========================
+  FranchiseTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: FranchiseTableV2
+      BillingMode: PAY_PER_REQUEST
+
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: branchId
+          AttributeType: S
+
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+
+      GlobalSecondaryIndexes:
+
+        # =========================
+        # GSI1 - Get all franchises
+        # PK = SK (METADATA)
+        # =========================
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: SK
+              KeyType: HASH
+            - AttributeName: PK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+        # =========================
+        # GSI2 - Get branches by franchise
+        # PK = PK
+        # SK begins_with BRANCH#
+        # =========================
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: PK
+              KeyType: HASH
+            - AttributeName: SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+        # =========================
+        # GSI3 - Get products by branch
+        # PK = branchId
+        # SK = PRODUCT#
+        # =========================
+        - IndexName: GSI3
+          KeySchema:
+            - AttributeName: branchId
+              KeyType: HASH
+            - AttributeName: SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  # =========================
+  # ECR
+  # =========================
+  FranchiseApiRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: franchise-api
+      ImageScanningConfiguration:
+        ScanOnPush: true
+
+  # =========================
+  # ECS Cluster
+  # =========================
+  FranchiseCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: franchise-api-cluster
+
+  # =========================
+  # IAM Role
+  # =========================
+  ECSExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: franchise-api-ecs-execution-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+        - arn:aws:iam::aws:policy/AmazonDynamoDBFullAccess
+
+  # =========================
+  # Security Group
+  # =========================
+  FranchiseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow HTTP access
+      VpcId: vpc-0293617b3f00dd458
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 8080
+          ToPort: 8080
+          CidrIp: 0.0.0.0/0
+
+
+  # =========================
+  # Load Balancer
+  # =========================
+  FranchiseALB:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: franchise-api-alb
+      Subnets:
+        - subnet-0c5c943bfa06cc358
+        - subnet-0df53407b7e4509f9
+      SecurityGroups:
+        - !Ref FranchiseSecurityGroup
+      Scheme: internet-facing
+      Type: application
+
+  FranchiseTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: franchise-api-tg
+      Port: 8080
+      Protocol: HTTP
+      VpcId: vpc-0293617b3f00dd458
+      TargetType: ip
+      HealthCheckPath: /health
+      Matcher:
+        HttpCode: 200-499
+
+  FranchiseListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref FranchiseALB
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref FranchiseTargetGroup
+
+  # =========================
+  # ECS Task Definition
+  # =========================
+  FranchiseTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: franchise-api-task
+      RequiresCompatibilities:
+        - FARGATE
+      Cpu: 256
+      Memory: 512
+      NetworkMode: awsvpc
+      ExecutionRoleArn: !GetAtt ECSExecutionRole.Arn
+      TaskRoleArn: !GetAtt ECSExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: franchise-api
+          Image: 890009361711.dkr.ecr.us-east-1.amazonaws.com/franchise-api:latest
+          PortMappings:
+            - ContainerPort: 8080
+
+  # =========================
+  # ECS Service
+  # =========================
+  FranchiseService:
+    Type: AWS::ECS::Service
+    DependsOn: FranchiseListener
+    Properties:
+      Cluster: !Ref FranchiseCluster
+      DesiredCount: 1
+      LaunchType: FARGATE
+      TaskDefinition: !Ref FranchiseTaskDefinition
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: ENABLED
+          Subnets:
+            - subnet-0c5c943bfa06cc358
+            - subnet-0df53407b7e4509f9
+          SecurityGroups:
+            - !Ref FranchiseSecurityGroup
+      LoadBalancers:
+        - TargetGroupArn: !Ref FranchiseTargetGroup
+          ContainerName: franchise-api
+          ContainerPort: 8080
+
+Outputs:
+
+  LoadBalancerDNS:
+    Value: !GetAtt FranchiseALB.DNSName
