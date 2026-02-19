@@ -1,6 +1,6 @@
 # Franchise API – Spring Boot Reactive + AWS Cloud Deployment
 
-## 📌 Overview
+##  Overview
 
 Esta solución implementa una API para gestionar franquicias, sucursales y productos con control de stock, desarrollada en **Spring Boot con WebFlux** y desplegada completamente en **AWS utilizando CloudFormation como Infraestructura como Código (IaC)**.
 
@@ -8,7 +8,7 @@ La arquitectura está diseñada bajo principios cloud-native, utilizando program
 
 ---
 
-# 🚀 Tecnologías utilizadas
+#  Tecnologías utilizadas
 
 - Java 21 (21.0.7)
 - Spring Boot 3.5.x
@@ -25,7 +25,7 @@ La arquitectura está diseñada bajo principios cloud-native, utilizando program
 
 ---
 
-# 🧠 Arquitectura Técnica
+#  Arquitectura Técnica
 
 ## 🔹 Programación Reactiva
 
@@ -56,7 +56,7 @@ En términos técnicos:
 
 ---
 
-# 🗄 Diseño de Persistencia – DynamoDB
+#  Diseño de Persistencia – DynamoDB
 
 Se implementó un **Single Table Design** con la siguiente estructura:
 
@@ -71,15 +71,15 @@ Atributos relevantes:
 
 ---
 
-## 📊 Consultas implementadas
+##  Consultas implementadas
 
-### 1️⃣ Obtener todas las franquicias
+### 1 Obtener todas las franquicias
 Se utiliza un GSI para evitar operaciones `Scan`.
 
-### 2️⃣ Obtener sucursales por franquicia
+### 2️ Obtener sucursales por franquicia
 Consulta por PK usando `begins_with("BRANCH#")`.
 
-### 3️⃣ Obtener productos por sucursal
+### 3️ Obtener productos por sucursal
 Se utiliza un GSI con:
 
 - Partition Key: branchId
@@ -87,14 +87,14 @@ Se utiliza un GSI con:
 
 ---
 
-# 🔎 Endpoint: Top Stock por Franquicia
+#  Endpoint: Top Stock por Franquicia
 
 Proceso:
 
-1️⃣ Query por PK (trae todos los items de la franquicia)  
-2️⃣ Filtrar solo los que empiezan con PRODUCT#  
-3️⃣ Agrupar por branchId  
-4️⃣ Tomar el producto con mayor stock por sucursal
+1️ Query por PK (trae todos los items de la franquicia)  
+2️ Filtrar solo los que empiezan con PRODUCT#  
+3️ Agrupar por branchId  
+4️ Tomar el producto con mayor stock por sucursal
 
 Implementado usando:
 
@@ -108,7 +108,7 @@ Esto es programación funcional aplicada sobre flujo reactivo.
 
 ---
 
-# 🚫 Evitamos Scan
+#  Evitamos Scan
 
 Se implementaron **3 Global Secondary Indexes (GSI)** para evitar operaciones costosas tipo `Scan`:
 
@@ -120,7 +120,7 @@ Esto mejora rendimiento y reduce costos en DynamoDB.
 
 ---
 
-# 🐳 Docker
+#  Docker
 
 Se utilizó un Dockerfile multi-stage:
 
@@ -131,7 +131,7 @@ Esto optimiza tamaño de imagen y seguridad.
 
 ---
 
-# ☁ Infraestructura en AWS
+#  Infraestructura en AWS
 
 La solución fue desplegada completamente en AWS utilizando CloudFormation como infraestructura como código.
 
@@ -153,7 +153,7 @@ La API fue:
 
 ---
 
-# 🔐 Seguridad
+#  Seguridad
 
 Se implementaron roles IAM diferenciando:
 
@@ -170,7 +170,7 @@ Para evitar conflictos con palabras reservadas como `name` en DynamoDB.
 
 ---
 
-# 📘 Swagger – API pública
+#  Swagger – API pública
 
 Swagger está disponible públicamente en:
 
@@ -180,7 +180,7 @@ Permite probar todos los endpoints directamente desde el navegador.
 
 ---
 
-# 📦 Endpoints Implementados
+#  Endpoints Implementados
 
 ✔ Crear franquicia  
 ✔ Crear sucursal  
@@ -198,7 +198,7 @@ Permite probar todos los endpoints directamente desde el navegador.
 
 ---
 
-# 🛠 Cómo ejecutar en entorno local
+#  Cómo ejecutar en entorno local
 
 ## 🔹 Prerrequisitos
 
@@ -262,9 +262,9 @@ docker run -p 8080:8080 franchise-api
 
 ---
 
-# 🚀 Cómo desplegar en AWS
+#  Cómo desplegar en AWS
 
-## 1️⃣ Deploy infraestructura
+## 1️ Deploy infraestructura
 
 ```bash
 aws cloudformation deploy \
@@ -275,7 +275,7 @@ aws cloudformation deploy \
 
 ---
 
-## 2️⃣ Build + Push imagen
+## 2️ Build + Push imagen
 
 ```bash
 mvn clean package
@@ -286,7 +286,7 @@ docker push <ECR_URI>:latest
 
 ---
 
-## 3️⃣ Forzar nuevo deployment en ECS
+## 3️ Forzar nuevo deployment en ECS
 
 ```bash
 aws ecs update-service \
@@ -297,7 +297,7 @@ aws ecs update-service \
 
 ---
 
-# 🏆 Decisiones Técnicas
+#  Decisiones Técnicas
 
 - WebFlux → Arquitectura no bloqueante
 - DynamoDbAsyncClient → Integración reactiva real
@@ -310,7 +310,7 @@ aws ecs update-service \
 
 ---
 
-# 📌 Conclusión
+#  Conclusión
 
 La solución cumple todos los criterios de aceptación y puntos extra:
 
